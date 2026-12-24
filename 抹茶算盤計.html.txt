@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <!-- iPhone 加入主畫面時變成全螢幕 App -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="飲品點餐">
+  <title>手搖飲品點餐</title>
+  <style>
+    :root {
+      --primary: #2d6a4f;
+      --primary-light: #40916c;
+      --accent: #d8f3dc;
+      --danger: #d62828;
+      --bg: #f4f6f4;
+      --card: #ffffff;
+      --text: #1b4332;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: #333;
+      /* 避開底部固定欄及 iPhone Home 橫條 */
+      padding-bottom: calc(185px + env(safe-area-inset-bottom));
+      overscroll-behavior-y: none;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      /* 避開 iPhone 頂部劉海 / 靈動島 */
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+    .header-btns button {
+      background: rgba(255,255,255,0.22);
+      border: none;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-left: 6px;
+      cursor: pointer;
+    }
+    .header-btns button:active { background: rgba(255,255,255,0.35); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding: 14px;
+    }
+    .item-btn {
+      background: var(--card);
+      border: 2px solid #e0e6e2;
+      border-radius: 14px;
+      padding: 18px 10px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+      transition: transform 0.06s, background 0.06s;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 118px;
+      touch-action: manipulation; /* 防止 iPhone 連點時放大 */
+    }
+    .item-btn:active {
+      transform: scale(0.95);
+      background: var(--accent);
+      border-color: var(--primary);
+    }
+    .item-name-zh {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .item-name-en {
+      font-size: 12px;
+      color: #6c757d;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .item-price {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary-light);
+    }
+    .badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      min-width: 28px;
+      height: 28px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 7px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+    }
+    /* Bottom Checkout Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid #ddd;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) 16px;
+      box-shadow: 0 -3px 12px rgba(0,0,0,0.08);
+      z-index: 20;
+    }
+    .cart-summary {
+      font-size: 14px;
+      color: #444;
+      margin-bottom: 8px;
+      max-height: 54px;
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cart-chip {
+      background: var(--accent);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .cart-chip button {
+      background: #fff;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      line-height: 1;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .total-row .label { font-size: 16px; color: #444; font-weight: 600; }
+    .total-row .amount { font-size: 28px; font-weight: 800; color: var(--primary); }
+    .action-btns { display: flex; gap: 10px; }
+    .btn {
+      flex: 1;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn:active { opacity: 0.85; transform: scale(0.98); }
+    .btn-clear { background: #e9ecef; color: #495057; flex: 0.38; }
+    .btn-confirm { background: var(--primary); color: #fff; }
+    .btn-confirm:disabled { background: #adb5bd; cursor: not-allowed; }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    /* Modals */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 50;
+      align-items: flex-end; /* iPhone 底部彈出式設計更順手 */
+      justify-content: center;
+    }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 500px;
+      max-height: 88vh;
+      border-radius: 20px 20px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .modal-header {
+      padding: 16px 18px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+    .modal-header button {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 26px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .modal-body { padding: 16px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+    .modal-footer { padding: 12px 16px; border-top: 1px solid #eee; display: flex; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+    th, td { border-bottom: 1px solid #eee; padding: 10px 4px; text-align: left; }
+    th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: right; }
+    .stat-box {
+      background: var(--accent);
+      padding: 14px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-around;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .stat-box div { font-size: 13px; color: #333; font-weight: 600; }
+    .stat-box div span { display: block; font-size: 24px; font-weight: 800; color: var(--primary); margin-top: 2px; }
+    .edit-card {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .edit-row { display: flex; gap: 8px; margin-bottom: 6px; align-items: center; }
+    .edit-row:last-child { margin-bottom: 0; }
+    .edit-row input[type="text"], .edit-row input[type="number"] {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px; /* 防止 iPhone 輸入時自動放大畫面 */
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .edit-row .in-zh { flex: 2; }
+    .edit-row .in-en { flex: 2; }
+    .edit-row .in-price { flex: 1; width: 70px; }
+    .edit-row button {
+      background: #ffe3e3;
+      color: var(--danger);
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>手搖飲品點餐</h1>
+  <div class="header-btns">
+    <button onclick="openSummary()">今日總結</button>
+    <button onclick="openSettings()">設定Menu</button>
+  </div>
+</header>
+
+<div class="grid" id="menuGrid"></div>
+
+<div class="bottom-bar">
+  <div class="cart-summary" id="cartSummary"></div>
+  <div class="total-row">
+    <span class="label">今單總數 (<span id="cartCount">0</span> 杯)</span>
+    <span class="amount">$<span id="cartTotal">0</span></span>
+  </div>
+  <div class="action-btns">
+    <button class="btn btn-clear" onclick="clearCart()">重設</button>
+    <button class="btn btn-confirm" id="confirmBtn" onclick="confirmOrder()" disabled>確認下單</button>
+  </div>
+</div>
+
+<!-- Summary Modal -->
+<div class="modal-bg" id="summaryModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>今日營業總結</h2>
+      <button onclick="closeModal('summaryModal')">&times;</button>
+    </div>
+    <div class="modal-body" id="summaryBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-clear" onclick="copyReport()">複製報表</button>
+      <button class="btn btn-danger" onclick="resetDailySales()">清空今日數</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>自定義 Menu (中英文 / 價錢)</h2>
+      <button onclick="closeModal('settingsModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="editList"></div>
+      <button class="btn btn-clear" style="width:100%; margin-top:4px;" onclick="addMenuItem()">+ 新增飲品</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-confirm" onclick="saveSettings()">儲存 Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const defaultMenu = [
+    { id: '1', name: '抹茶奶', en: 'Matcha Latte', price: 32 },
+    { id: '2', name: '烘焙奶', en: 'Hojicha Latte', price: 32 },
+    { id: '3', name: '珍珠奶茶', en: 'Pearl Milk Tea', price: 28 },
+    { id: '4', name: '芝士奶蓋烏龍', en: 'Cheese Foam Oolong', price: 30 },
+    { id: '5', name: '手打檸檬茶', en: 'Hand-Punched Lemon Tea', price: 24 },
+    { id: '6', name: '百香果雙響炮', en: 'Passion Fruit Duo', price: 28 },
+    { id: '7', name: '芋泥鮮奶', en: 'Taro Fresh Milk', price: 35 },
+    { id: '8', name: '黑糖鮮奶', en: 'Brown Sugar Milk', price: 32 },
+    { id: '9', name: '四季春茶', en: 'Four Seasons Spring Tea', price: 20 },
+    { id: '10', name: '楊枝甘露', en: 'Mango Pomelo Sago', price: 36 }
+  ];
+
+  let menu = JSON.parse(localStorage.getItem('ft_menu')) || defaultMenu;
+  let sales = JSON.parse(localStorage.getItem('ft_sales')) || { orders: 0, items: {} };
+  let cart = {};
+
+  function saveState() {
+    localStorage.setItem('ft_menu', JSON.stringify(menu));
+    localStorage.setItem('ft_sales', JSON.stringify(sales));
+  }
+
+  function renderMenu() {
+    const grid = document.getElementById('menuGrid');
+    grid.innerHTML = '';
+    menu.forEach(item => {
+      const qty = cart[item.id] || 0;
+      const btn = document.createElement('div');
+      btn.className = 'item-btn';
+      btn.onclick = () => addToCart(item.id);
+      btn.innerHTML = `
+        ${qty > 0 ? `<div class="badge">${qty}</div>` : ''}
+        <div class="item-name-zh">${item.name}</div>
+        ${item.en ? `<div class="item-name-en">${item.en}</div>` : ''}
+        <div class="item-price">$${item.price}</div>
+      `;
+      grid.appendChild(btn);
+    });
+    renderCartBar();
+  }
+
+  function addToCart(id) {
+    cart[id] = (cart[id] || 0) + 1;
+    renderMenu();
+  }
+
+  function removeOne(id) {
+    if (cart[id] > 1) cart[id]--;
+    else delete cart[id];
+    renderMenu();
+  }
+
+  function clearCart() {
+    cart = {};
+    renderMenu();
+  }
+
+  function renderCartBar() {
+    const summaryEl = document.getElementById('cartSummary');
+    summaryEl.innerHTML = '';
+    let totalCount = 0, totalAmount = 0;
+
+    Object.keys(cart).forEach(id => {
+      const item = menu.find(m => m.id === id);
+      if (!item) return;
+      const qty = cart[id];
+      totalCount += qty;
+      totalAmount += qty * item.price;
+
+      const chip = document.createElement('span');
+      chip.className = 'cart-chip';
+      chip.innerHTML = `${item.name} x${qty} <button onclick="removeOne('${id}')">−</button>`;
+      summaryEl.appendChild(chip);
+    });
+
+    document.getElementById('cartCount').textContent = totalCount;
+    document.getElementById('cartTotal').textContent = totalAmount;
+    document.getElementById('confirmBtn').disabled = totalCount === 0;
+  }
+
+  function confirmOrder() {
+    let totalCount = 0;
+    Object.keys(cart).forEach(id => {
+      const item = menu.find(m => m.id === id);
+      if (!item) return;
+      const qty = cart[id];
+      totalCount += qty;
+      if (!sales.items[id]) {
+        sales.items[id] = { name: item.name, en: item.en || '', price: item.price, qty: 0, revenue: 0 };
+      } else {
+        sales.items[id].name = item.name;
+        sales.items[id].en = item.en || '';
+      }
+      sales.items[id].qty += qty;
+      sales.items[id].revenue += qty * item.price;
+    });
+    if (totalCount > 0) {
+      sales.orders += 1;
+      saveState();
+      clearCart();
+    }
+  }
+
+  function openSummary() {
+    let totalCups = 0, totalRev = 0, rows = '';
+    Object.values(sales.items).forEach(s => {
+      if (s.qty <= 0) return;
+      totalCups += s.qty;
+      totalRev += s.revenue;
+      const enSub = s.en ? `<div style="font-size:11px;color:#777;">${s.en}</div>` : '';
+      rows += `<tr><td><div>${s.name}</div>${enSub}</td><td>${s.qty} 杯</td><td>$${s.revenue}</td></tr>`;
+    });
+
+    document.getElementById('summaryBody').innerHTML = `
+      <div class="stat-box">
+        <div>總單數<span>${sales.orders}</span></div>
+        <div>總杯數<span>${totalCups}</span></div>
+        <div>總營業額<span>$${totalRev}</span></div>
+      </div>
+      <table>
+        <thead><tr><th>品項</th><th>數量</th><th>小計</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="3" style="text-align:center;color:#888;padding:24px;">今日暫未有落單紀錄</td></tr>'}</tbody>
+      </table>
+    `;
+    document.getElementById('summaryModal').style.display = 'flex';
+  }
+
+  function copyReport() {
+    const today = new Date().toLocaleDateString('zh-HK');
+    let totalCups = 0, totalRev = 0;
+    let lines = [`【日結報表】${today}`, `總單數：${sales.orders} 單`];
+    Object.values(sales.items).forEach(s => {
+      if (s.qty <= 0) return;
+      totalCups += s.qty;
+      totalRev += s.revenue;
+      const enTxt = s.en ? ` (${s.en})` : '';
+      lines.push(`- ${s.name}${enTxt}: ${s.qty} 杯 ($${s.revenue})`);
+    });
+    lines.push(`總杯數：${totalCups} 杯`, `總營業額：$${totalRev}`);
+    navigator.clipboard.writeText(lines.join('\n')).then(() => alert('報表已複製，可以貼去 WhatsApp！'));
+  }
+
+  function resetDailySales() {
+    if (confirm('確定要清空今日所有銷量紀錄，重新開始計數嗎？')) {
+      sales = { orders: 0, items: {} };
+      saveState();
+      openSummary();
+    }
+  }
+
+  let tempMenu = [];
+  function openSettings() {
+    tempMenu = JSON.parse(JSON.stringify(menu));
+    renderEditList();
+    document.getElementById('settingsModal').style.display = 'flex';
+  }
+
+  function renderEditList() {
+    const el = document.getElementById('editList');
+    el.innerHTML = '';
+    tempMenu.forEach((item, idx) => {
+      const card = document.createElement('div');
+      card.className = 'edit-card';
+      card.innerHTML = `
+        <div class="edit-row">
+          <input class="in-zh" type="text" value="${item.name}" placeholder="中文名" onchange="tempMenu[${idx}].name=this.value">
+          <input class="in-price" type="number" value="${item.price}" placeholder="價錢" onchange="tempMenu[${idx}].price=Number(this.value)||0">
+          <button onclick="tempMenu.splice(${idx},1);renderEditList();">刪</button>
+        </div>
+        <div class="edit-row">
+          <input class="in-en" type="text" value="${item.en || ''}" placeholder="英文名 (English Name，可留空)" onchange="tempMenu[${idx}].en=this.value">
+        </div>
+      `;
+      el.appendChild(card);
+    });
+  }
+
+  function addMenuItem() {
+    tempMenu.push({ id: 'm_' + Date.now(), name: '', en: '', price: 25 });
+    renderEditList();
+  }
+
+  function saveSettings() {
+    menu = tempMenu.filter(i => i.name.trim() !== '');
+    cart = {};
+    saveState();
+    renderMenu();
+    closeModal('settingsModal');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+
+  renderMenu();
+</script>
+</body>
+</html>
